@@ -25,9 +25,14 @@ const baseCandidate: CandidateProfile = {
   transcript: "I have worked on wiring and customer-facing tasks.",
   summary: "Entry-level electrician with hands-on site work.",
   clarification: {
+    field: "certification",
     question: "Do you have any formal trade certificate?",
     questionHi: "क्या आपके पास कोई औपचारिक ट्रेड प्रमाणपत्र है?",
-    options: ["Yes", "No"],
+    options: [
+      { label: "Yes", labelHi: "हाँ", value: "yes" },
+      { label: "No", labelHi: "नहीं", value: "no" },
+    ],
+    source: "deterministic",
   },
 };
 
