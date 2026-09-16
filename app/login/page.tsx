@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, LogIn, LockKeyhole, Mic, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 type AuthConfig = { googleConfigured: boolean; demoEnabled: boolean };
 
@@ -46,6 +47,7 @@ function LoginContent() {
             <p className="mt-3 text-[15px] leading-7 text-[#687a72]">Sign in once, then choose whether you are continuing as a job seeker or a counsellor.</p>
             {(error || queryError) && <div className="mt-6 rounded-2xl border border-[#efc9c3] bg-[#fff3f1] p-4 text-sm font-bold text-[#9c3d33]">{error || (queryError === "google_not_configured" ? "Google OAuth is not configured yet. Add the credentials shown in .env.example." : "Google verification could not be completed. Please try again.")}</div>}
             <a href="/api/auth/google" className={`mt-8 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl border border-[#ccd8cf] bg-white px-5 text-base font-black text-[#294b41] shadow-[0_8px_25px_#17332d0b] transition hover:border-[#94b9a5] hover:bg-[#f8fbf8] ${config && !config.googleConfigured ? "opacity-60" : ""}`}><LogIn className="size-5 text-[#4285f4]" />Continue with Google<ArrowRight className="ml-auto size-4" /></a>
+            <Link href="/" className="mt-3 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#196b4f] px-5 text-base font-black text-white transition hover:bg-[#145b43]"><Mic className="size-5" />Continue as a job seeker<ArrowRight className="ml-auto size-4" /></Link>
             {config?.demoEnabled && <><div className="my-5 flex items-center gap-3 text-xs font-bold text-[#8a9791]"><span className="h-px flex-1 bg-[#e0e6e1]" />LOCAL DEVELOPMENT<span className="h-px flex-1 bg-[#e0e6e1]" /></div><Button disabled={busy} onClick={demoLogin} variant="outline" className="min-h-12 w-full rounded-2xl border-dashed border-[#adc6b4] bg-[#f2f7f2] font-black text-[#196b4f]"><Sparkles />{busy ? "Opening demo…" : "Continue in local demo"}</Button></>}
             <div className="mt-8 flex gap-3 rounded-2xl bg-[#f3f6f2] p-4 text-xs leading-5 text-[#667970]"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-[#196b4f]" /><span>Google confirms your name and email. BhashaHire never receives your Google password and never applies to roles on your behalf.</span></div>
           </div>

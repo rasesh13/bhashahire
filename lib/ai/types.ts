@@ -7,7 +7,7 @@ export interface ProfileExtractionRequest {
 
 export interface ProfileExtractionResult {
   profile: CandidateProfile;
-  provider: "mock" | "claude";
+  provider: "deterministic" | "claude";
   notice?: string;
 }
 

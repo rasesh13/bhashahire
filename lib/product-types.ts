@@ -1,3 +1,5 @@
+import type { Opportunity as BackendOpportunity } from "@/lib/backend/types";
+
 export type AppLanguage = "hi" | "en";
 export type CaptureLanguage = "hindi" | "english" | "hinglish";
 export type Screen =
@@ -22,6 +24,7 @@ export interface CandidateProfile {
   id: string;
   name: string;
   initials: string;
+  age?: number;
   phone: string;
   email: string;
   location: string;
@@ -34,15 +37,20 @@ export interface CandidateProfile {
   experienceMonths: number;
   practicalExperience: string;
   availability: string;
+  canTravel?: boolean;
+  shiftPreference?: "Morning" | "Evening" | "Night" | "Rotational" | "Any";
+  startAvailability?: string;
   preferredRoles: string[];
   skills: SkillEvidence[];
   languages: string[];
   transcript: string;
   summary: string;
   clarification: {
+    field: "age" | "certification" | "skill" | "travel" | "shift" | "start" | "experience";
     question: string;
     questionHi: string;
-    options: string[];
+    options: { label: string; labelHi: string; value: string }[];
+    source: "claude" | "deterministic";
   };
 }
 
@@ -53,7 +61,7 @@ export interface OpportunityRequirement {
   formal: string;
   simple: string;
   simpleHi: string;
-  type: "education" | "certification" | "experience" | "location" | "skill";
+  type: "education" | "trade" | "certification" | "experience" | "age" | "location" | "travel" | "shift" | "start" | "other" | "skill";
   skill?: string;
   minEducationLevel?: number;
   requiredCertification?: string;
@@ -74,6 +82,11 @@ export interface Opportunity {
   requirements: OpportunityRequirement[];
   sourceName: string;
   sourceRowId: string;
+  sourceIdKind?: "listing" | "advertisement_trade" | "snapshot_row" | "demo";
+  sourceUrl?: string;
+  snapshotDate?: string;
+  recordKind?: "verified" | "demo";
+  backendOpportunity?: BackendOpportunity;
   interviewQuestions: InterviewQuestion[];
 }
 
@@ -87,6 +100,9 @@ export interface Course {
   closesGap: string;
   sourceName: string;
   sourceRowId: string;
+  sourceUrl?: string;
+  snapshotDate?: string;
+  recordKind?: "verified" | "demo";
   relatedTrades: string[];
 }
 
@@ -97,6 +113,9 @@ export interface InterviewQuestion {
   answer: string;
   answerHi: string;
   tip: string;
+  tipHi?: string;
+  checking?: string;
+  checkingHi?: string;
 }
 
 export interface AssessedRequirement extends OpportunityRequirement {
@@ -106,6 +125,7 @@ export interface AssessedRequirement extends OpportunityRequirement {
 
 export interface OpportunityMatch {
   opportunity: Opportunity;
+  outcome?: "eligible" | "not_eligible" | "needs_confirmation";
   eligible: boolean;
   relevanceScore: number;
   requirements: AssessedRequirement[];

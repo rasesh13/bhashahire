@@ -1,70 +1,56 @@
-import type {
-  AssessedRequirement,
-  CandidateProfile,
-  Opportunity,
-  OpportunityMatch,
-} from "@/lib/product-types";
-import { opportunities } from "@/data/opportunities";
+import { courses, opportunities } from "@/data/opportunities";
+import { backendToProduct, candidateToUserProfile } from "@/lib/backend-client";
+import { matchOpportunities } from "@/lib/backend/matching-engine";
+import type { Course as BackendCourse, Opportunity as BackendOpportunity } from "@/lib/backend/types";
+import type { CandidateProfile, Opportunity } from "@/lib/product-types";
 
-const normalise = (value: string) => value.trim().toLowerCase();
-
-function assessRequirement(candidate: CandidateProfile, requirement: Opportunity["requirements"][number]): AssessedRequirement {
-  if (requirement.type === "education") {
-    const met = candidate.educationLevel >= (requirement.minEducationLevel ?? 0);
-    return { ...requirement, status: met ? "met" : "missing", reason: met ? `${candidate.education} meets this rule.` : `Your current education is ${candidate.education}.` };
-  }
-
-  if (requirement.type === "certification") {
-    const required = normalise(requirement.requiredCertification ?? "");
-    const certification = normalise(candidate.certification);
-    const flexibleTradeRule = requirement.formal.toLowerCase().includes("electrician or fitter");
-    const met = flexibleTradeRule
-      ? certification.includes("electrician") || certification.includes("fitter")
-      : Boolean(required && certification.includes(required));
-    return { ...requirement, status: met ? "met" : "missing", reason: met ? `${candidate.certification} matches the requested trade.` : `This asks for ${requirement.requiredCertification}; your profile lists ${candidate.certification}.` };
-  }
-
-  if (requirement.type === "experience") {
-    const needed = requirement.minExperienceMonths ?? 0;
-    const met = candidate.experienceMonths >= needed;
-    return { ...requirement, status: met ? "met" : "missing", reason: met ? (needed === 0 ? "Freshers are accepted." : `Your ${candidate.experienceMonths} months meets this requirement.`) : `You have ${candidate.experienceMonths} documented months; this role asks for ${needed}.` };
-  }
-
-  if (requirement.type === "skill") {
-    const sought = normalise(requirement.skill ?? "");
-    const found = candidate.skills.find((skill) => {
-      const available = normalise(skill.name);
-      return available.includes(sought) || sought.includes(available);
-    });
-    return { ...requirement, status: found ? "met" : "unknown", reason: found ? `Found in your profile: ${found.name}.` : "We did not hear enough evidence for this skill yet." };
-  }
-
-  const sameDistrict = normalise(requirement.simple).includes(normalise(candidate.district));
-  return { ...requirement, status: sameDistrict ? "met" : "unknown", reason: sameDistrict ? `${candidate.location} matches.` : "Please confirm whether you can travel to this location." };
-}
-
-export function assessOpportunity(candidate: CandidateProfile, opportunity: Opportunity): OpportunityMatch {
-  const requirements = opportunity.requirements.map((requirement) => assessRequirement(candidate, requirement));
-  // A listing is only shown as eligible when every stated condition is met.
-  // Unknown evidence is intentionally not treated as a pass, and it is surfaced separately
-  // so users and counsellors can see what needs verification before a decision.
-  const eligible = requirements.every((requirement) => requirement.status === "met");
-  const met = requirements.filter((requirement) => requirement.status === "met").length;
-  const unknown = requirements.filter((requirement) => requirement.status === "unknown").length;
-  const relevanceScore = Math.max(42, Math.min(98, Math.round(50 + (met / Math.max(requirements.length, 1)) * 45 - (unknown * 6) - (eligible ? 0 : 8))));
+function productOpportunity(item: Opportunity): BackendOpportunity {
+  const education = item.requirements.filter((rule) => rule.type === "education").map((rule) => rule.minEducationLevel && rule.minEducationLevel >= 16 ? "Graduate" : rule.minEducationLevel && rule.minEducationLevel >= 14 ? "Diploma" : rule.minEducationLevel && rule.minEducationLevel >= 13 ? "ITI" : rule.minEducationLevel && rule.minEducationLevel >= 12 ? "12th" : "10th");
+  const certification = item.requirements.filter((rule) => rule.type === "certification").map((rule) => rule.requiredCertification || "").filter(Boolean);
   return {
-    opportunity,
-    eligible,
-    relevanceScore,
-    requirements,
-    matchedCount: met,
-    missing: requirements.filter((requirement) => requirement.status === "missing"),
-    needsInfo: requirements.filter((requirement) => requirement.status === "unknown"),
+    portal: "DEMO",
+    source_listing_id: item.sourceRowId,
+    source_id_kind: "demo",
+    source_url: item.sourceUrl || "https://github.com/rasesh13/bhashahire/tree/main/data/snapshots",
+    record_kind: "demo",
+    title: item.title,
+    employer: item.organisation,
+    opportunity_type: item.type === "job" ? "Job" : "Apprenticeship",
+    city: item.location.split(",")[0],
+    state: "Madhya Pradesh",
+    education_required: education,
+    trades_required: certification,
+    certifications_required: certification,
+    skills_required: item.requirements.filter((rule) => rule.type === "skill").map((rule) => rule.skill || "").filter(Boolean),
+    min_experience_months: Math.max(0, ...item.requirements.filter((rule) => rule.type === "experience").map((rule) => rule.minExperienceMonths || 0)),
+    shifts_required: [],
+    other_mandatory_conditions: [],
+    stipend_or_salary: item.compensation,
+    eligibility_raw: item.requirements.map((rule) => rule.formal).join(" "),
+    snapshot_date: item.snapshotDate || "2026-09-15",
+    is_active_in_snapshot: true,
   };
 }
 
-export function getMatches(candidate: CandidateProfile): OpportunityMatch[] {
-  return opportunities
-    .map((opportunity) => assessOpportunity(candidate, opportunity))
-    .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.relevanceScore - a.relevanceScore);
+const fallbackCourses: BackendCourse[] = courses.map((course) => ({
+  course_id: course.sourceRowId,
+  course_name: course.title,
+  provider: course.provider,
+  city: course.location.split(",").at(-1)?.trim() || course.location,
+  state: "Madhya Pradesh",
+  qualification_targeted: [course.closesGap],
+  skills_covered: [course.closesGap],
+  duration_weeks: Number(course.duration.match(/\d+/)?.[0] || 0),
+  contact_info: "See source",
+  source_url: course.sourceUrl || "https://github.com/rasesh13/bhashahire/tree/main/data/snapshots",
+  snapshot_date: course.snapshotDate || "2026-09-15",
+  record_kind: course.recordKind || "demo",
+}));
+
+export function getMatches(candidate: CandidateProfile) {
+  return matchOpportunities(candidateToUserProfile(candidate), opportunities.map(productOpportunity), fallbackCourses, { max_results: 12 }).map(backendToProduct);
+}
+
+export function assessOpportunity(candidate: CandidateProfile, opportunity: Opportunity) {
+  return matchOpportunities(candidateToUserProfile(candidate), [productOpportunity(opportunity)], fallbackCourses, { max_results: 1 }).map(backendToProduct)[0];
 }

@@ -12,6 +12,7 @@ export async function POST(request: NextRequest) {
   const type = form.get("type");
   if (!(file instanceof File) || (type !== "opportunities" && type !== "courses")) return Response.json({ error: "Upload a CSV file and choose opportunities or courses" }, { status: 400 });
   if (file.size > 5_000_000) return Response.json({ error: "CSV file must be smaller than 5 MB" }, { status: 400 });
+  if (!/\.csv$/i.test(file.name) || !["text/csv", "application/csv", "application/vnd.ms-excel", "text/plain"].includes(file.type)) return Response.json({ error: "Only CSV files are accepted" }, { status: 400 });
   try {
     const backendUrl = process.env.BACKEND_URL?.replace(/\/$/, "");
     if (backendUrl && process.env.ADMIN_API_KEY) {

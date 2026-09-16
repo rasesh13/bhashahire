@@ -12,17 +12,17 @@ BhashaHire is a PS-4 hackathon prototype for first-generation job seekers in Bho
 4. **Plain-language requirements** with met, missing, and unknown states
 5. **Gap-to-course guidance** for near matches, without promising employment
 6. **Bilingual one-page resume** with print/PDF and Web Share support
-7. **Role-specific interview preparation** with five model answers and a demo feedback interaction
+7. **Role-specific interview preparation** with five bilingual questions, voice/typed answers, and content-only feedback
 8. **Job-ready completion pack** plus a counsellor review-and-override dashboard
 
 ## Key features
 
-- Functional browser microphone recording using `MediaRecorder`
-- Graceful typed-input and deterministic demo fallbacks
+- Functional browser microphone recording using `MediaRecorder`, browser speech recognition, and optional server transcription fallback
+- Guest job-seeker flow without OAuth; Google OAuth is reserved for authenticated/counsellor workflows
 - Three distinct candidate personas: Rahul, Pooja, and Imran
-- Typed local opportunity and course datasets with a source row on every record
+- A bounded snapshot with 20 verified official-notice trade records, 8 explicit demo opportunities, 10 verified NCVT course rows, and 4 explicit demo courses
 - Reusable, deterministic matching logic that treats unknown evidence as ineligible—not as a pass
-- Hindi/English core UI switching across every screen
+- Hindi/English core UI switching, plus a dedicated interview-language toggle covering questions, answers, tips, controls, and feedback
 - Mobile-first navigation and layouts for 375px, 768px, and desktop widths
 - Editable extracted profile and skill evidence trail
 - Honest separation of practical/informal experience from formal employment
@@ -48,7 +48,7 @@ lib/backend/                 Validation, CSV, auth-independent matching, metrics
 lib/product-types.ts         Shared TypeScript product contracts
 ```
 
-Candidate work stays in the current session and voice recordings are never sent to or retained by the backend. The backend uses the configured OpenAI-compatible LLM endpoint when available and otherwise uses a conservative deterministic extractor. Hard eligibility and scoring are always deterministic and reproducible from the same profile and CSV snapshot.
+Candidate work stays in the current browser session. Audio remains local when browser speech recognition succeeds; if it fails and server transcription is configured, the audio is sent transiently for transcription and is not retained by BhashaHire. Profile extraction, adaptive question wording, interview generation, and answer evaluation use the official Anthropic SDK when both `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` are set, otherwise the UI truthfully labels the tested deterministic fallback. Hard eligibility and relevance scoring are always deterministic and reproducible from the same profile and CSV snapshot.
 
 ## Tech stack
 
@@ -67,23 +67,26 @@ Requires Node.js 22.13 or later.
 
 ```bash
 npm install
-copy .env.example .env.local
+cp .env.example .env.local
 npm run dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173).
 
-For a no-credential local walkthrough, set `AUTH_DEMO_MODE=true`. Real Google sign-in requires an OAuth web client with this authorised redirect URI:
+The job-seeker journey is available as a guest without credentials. `AUTH_DEMO_MODE=true` additionally enables the local development sign-in endpoint. Real Google counsellor sign-in requires an OAuth web client with this authorised redirect URI:
 
 ```text
 http://localhost:5173/api/auth/google/callback
 ```
 
-Set a long random `AUTH_SECRET`. Keep `GOOGLE_CLIENT_SECRET`, `LLM_API_KEY`, and `ADMIN_API_KEY` out of Git.
+Set a long random `AUTH_SECRET`. Keep `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and `ADMIN_API_KEY` out of Git.
 
 Production verification:
 
 ```bash
+npm run lint
+npm run typecheck
+npm test
 npm run build
 ```
 
@@ -99,7 +102,7 @@ Set `NEXT_PUBLIC_BACKEND_URL=http://localhost:4000` and `BACKEND_URL=http://loca
 
 - Render reads [`render.yaml`](render.yaml) and starts the API with `npm run backend`.
 - Vercel reads [`vercel.json`](vercel.json) and builds the Next.js frontend with `npm run build`.
-- On Render set `FRONTEND_ORIGIN` to the final Vercel URL and keep `ADMIN_API_KEY` secret.
+- On Render set `FRONTEND_ORIGIN` to the final Vercel URL and keep `ADMIN_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY` secret. Set the two model-name variables to models enabled for those accounts.
 - On Vercel set `NEXT_PUBLIC_BACKEND_URL` and `BACKEND_URL` to the final Render service URL. Set the same `ADMIN_API_KEY` on both services so the authenticated counsellor CSV proxy can reach Render.
 - For Google sign-in, configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, and `GOOGLE_REDIRECT_URI=https://<vercel-domain>/api/auth/google/callback` on Vercel, then add that exact redirect URI in Google Cloud Console.
 
@@ -123,7 +126,7 @@ Match a structured profile:
 curl -X POST http://localhost:5173/api/matches -H "Content-Type: application/json" -d "{\"profile\":{\"location_city\":\"Bhopal\",\"location_state\":\"Madhya Pradesh\",\"education\":[{\"level\":\"12th\"}],\"certifications\":[],\"skills\":[\"billing\",\"stock management\",\"customer handling\"],\"work_experience\":[],\"languages\":[\"Hindi\"],\"availability\":{},\"constraints\":{}},\"options\":{\"max_results\":6}}"
 ```
 
-Generate a resume PDF by posting the same `profile` shape plus `"language":"bilingual"` to `/api/resume/generate`. Generate interview questions by posting `profile`, a returned `opportunity`, and `language` to `/api/interview/generate`.
+Generate a resume PDF by posting the same `profile` shape plus `"language":"bilingual"` to `/api/resume/generate`. Generate interview questions by posting `profile`, a returned `opportunity`, and `language` to `/api/interview/generate`; submit the question and candidate answer to `/api/interview/evaluate`. Audio transcription is available at `/api/transcribe` only when explicitly configured.
 
 Counsellors can upload a snapshot through the dashboard. Scripted imports may use the admin key:
 
@@ -131,7 +134,7 @@ Counsellors can upload a snapshot through the dashboard. Scripted imports may us
 curl -X POST http://localhost:5173/api/admin/import-csv -H "x-admin-api-key: change-me" -F "type=opportunities" -F "file=@data/snapshots/opportunities.csv"
 ```
 
-The CSV files contain fake but realistic hackathon records. There is no live scraping, account creation, or automatic application workflow.
+The CSV files intentionally mix verified, dated official-source rows with clearly labelled `DEMO` rows. They are not a live vacancy feed. There is no scraping, external account creation, or automatic application workflow. See [`data/snapshots/README.md`](data/snapshots/README.md) for row-level provenance boundaries.
 
 ## Demo mode
 
@@ -141,11 +144,11 @@ Use any of the three profile cards on the welcome screen to complete the entire 
 - **Pooja Kushwaha** — 12th + basic computer certificate, practical tuition-centre record keeping
 - **Imran Khan** — ITI Fitter, Sehore, supervised workshop exposure
 
-Opportunity, course, and interview outputs change with the selected persona. All listing content is explicitly labelled as a **hackathon demo snapshot**, not live portal data. The counsellor role opens directly into the pilot dashboard; the user role opens the seeker journey.
+Opportunity, course, and interview outputs change with the selected persona. Demo records are visibly marked `DEMO`; verified records link to their dated official source. The counsellor role opens the pilot dashboard; the guest/user role opens the seeker journey.
 
 ## Privacy, fairness, and product boundaries
 
-- Voice is held only in the current browser session and is released after use.
+- Voice is held in the current browser session; on configured server-transcription fallback it is processed transiently and not retained by BhashaHire.
 - No application is submitted and no external account is created.
 - Caste, religion, and gender are not collected or used for matching.
 - Every opportunity and course cites its snapshot source and row ID.

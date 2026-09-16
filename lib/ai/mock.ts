@@ -6,7 +6,7 @@ export const mockProfileExtractor: ProfileExtractor = {
     const profile = getCandidate(request.demoCandidateId ?? "rahul");
     return {
       profile: { ...profile, transcript: request.transcript.trim() || profile.transcript },
-      provider: "mock",
+      provider: "deterministic",
       notice: "Deterministic demo mode is active. No recording or transcript is sent to an external service.",
     };
   },

@@ -4,6 +4,9 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import "regenerator-runtime/runtime";
 import fontkit from "@pdf-lib/fontkit";
 import type { UserProfile } from "@/lib/backend/types";
+import { educationLevelHi, resumeTextHi } from "@/lib/resume-localization";
+
+const brief = (value: string, limit = 260) => value.replace(/\s+/g, " ").trim().slice(0, limit);
 
 function wrap(text: string, font: PDFFont, size: number, width: number) {
   const lines: string[] = [];
@@ -47,7 +50,7 @@ export async function createResumePdf(profile: UserProfile, language: "bilingual
   const page = document.addPage([595.28, 841.89]);
   page.drawRectangle({ x: 0, y: 735, width: 595.28, height: 107, color: rgb(0.09, 0.25, 0.2) });
   page.drawText(profile.name || "Candidate", { x: 42, y: 785, size: 25, font: latinFont, color: rgb(1, 1, 1) });
-  page.drawText([profile.location_city, profile.location_state, profile.contact?.phone].filter(Boolean).join("  -  "), { x: 42, y: 758, size: 9, font: latinFont, color: rgb(0.83, 0.91, 0.86) });
+  page.drawText([profile.location_city, profile.location_state, profile.contact?.phone, profile.contact?.email].filter(Boolean).join("  -  "), { x: 42, y: 758, size: 9, font: latinFont, color: rgb(0.83, 0.91, 0.86) });
   const bilingual = language === "bilingual";
   const columnWidth = bilingual ? 238 : 510;
   const englishX = 42;
@@ -56,23 +59,24 @@ export async function createResumePdf(profile: UserProfile, language: "bilingual
 
   if (language !== "hindi") {
     let y = 705;
-    y = drawSection(page, latinFont, englishX, y, columnWidth, "PROFILE", [`Career candidate based in ${profile.location_city || "Madhya Pradesh"}, ready for suitable work and apprenticeship opportunities.`]);
+    y = drawSection(page, latinFont, englishX, y, columnWidth, "PROFILE", [`${profile.education.map((item) => `${item.level}${item.trade_or_stream ? ` ${item.trade_or_stream}` : ""}`).join(", ") || "Entry-level"} candidate based in ${[profile.location_city, profile.location_state].filter(Boolean).join(", ") || "location not provided"}. ${profile.practical_experience[0] ? `Practical experience: ${brief(profile.practical_experience[0].description)}.` : "No practical experience was claimed."}`]);
     y = drawSection(page, latinFont, englishX, y, columnWidth, "EDUCATION", profile.education.map((item) => `${item.level}${item.trade_or_stream ? ` - ${item.trade_or_stream}` : ""}${item.year ? ` (${item.year})` : ""}`));
     y = drawSection(page, latinFont, englishX, y, columnWidth, "CERTIFICATIONS", profile.certifications.length ? profile.certifications.map((item) => item.name) : ["Not provided"]);
-    y = drawSection(page, latinFont, englishX, y, columnWidth, "EXPERIENCE", profile.work_experience.length ? profile.work_experience.map((item) => `${item.role || "Practical experience"} - ${item.duration_months} months. ${item.description || ""}`) : ["Entry-level candidate; no formal work experience claimed."]);
+    y = drawSection(page, latinFont, englishX, y, columnWidth, "FORMAL EXPERIENCE", profile.work_experience.length ? profile.work_experience.map((item) => `${item.role || "Role not provided"} - ${item.duration_months} months. ${brief(item.description || "")}`) : ["No formal work experience claimed."]);
+    y = drawSection(page, latinFont, englishX, y, columnWidth, "PRACTICAL / INFORMAL EXPERIENCE", profile.practical_experience.length ? profile.practical_experience.map((item) => brief(item.description)) : ["Not provided"]);
     y = drawSection(page, latinFont, englishX, y, columnWidth, "SKILLS", [profile.skills.join("  -  ") || "To be reviewed with the candidate"]);
     drawSection(page, latinFont, englishX, y, columnWidth, "LANGUAGES & AVAILABILITY", [[profile.languages.join(", "), profile.availability.shift_preference ? `${profile.availability.shift_preference} shift` : ""].filter(Boolean).join("  -  ")]);
   }
   if (language !== "english") {
-    const educationHi: Record<string, string> = { "10th": "दसवीं", "12th": "बारहवीं", ITI: "आईटीआई", Diploma: "डिप्लोमा", Graduate: "स्नातक", Other: "अन्य" };
     const toHindiDigits = (value: number) => String(value).replace(/[0-9]/g, (digit) => "०१२३४५६७८९"[Number(digit)]);
     let y = 705;
-    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "परिचय", ["मध्य प्रदेश में रहने वाले उम्मीदवार। उपयुक्त नौकरी या अप्रेंटिसशिप के लिए तैयार।"]);
-    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "पढ़ाई", profile.education.map((item) => educationHi[item.level] || "अन्य पढ़ाई"));
-    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "प्रमाण", [profile.certifications.length ? "प्रमाण की जानकारी उपलब्ध है।" : "प्रमाण उपलब्ध नहीं।"]);
-    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "अनुभव", profile.work_experience.length ? profile.work_experience.map((item) => `${toHindiDigits(item.duration_months)} महीने का उम्मीदवार द्वारा बताया गया अनुभव।`) : ["प्रारंभिक स्तर के उम्मीदवार; औपचारिक अनुभव का दावा नहीं।"]);
-    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "कौशल", [profile.skills.length ? "उम्मीदवार ने अपने कौशल बताए हैं। अंग्रेजी भाग में पूरी सूची देखें।" : "उम्मीदवार के साथ कौशल की समीक्षा करें।"]);
-    drawSection(page, devanagariFont, hindiX, y, columnWidth, "भाषाएँ और उपलब्धता", [profile.languages.length ? "उम्मीदवार ने भाषा और उपलब्धता की जानकारी दी है।" : "जानकारी नहीं दी गई।"]);
+    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "परिचय", [`${[profile.location_city, profile.location_state].filter(Boolean).join(", ") || "स्थान नहीं बताया"} के उम्मीदवार। ${profile.practical_experience[0] ? `व्यावहारिक अनुभव: ${resumeTextHi(brief(profile.practical_experience[0].description))}।` : "व्यावहारिक अनुभव नहीं बताया गया।"}`]);
+    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "पढ़ाई", profile.education.length ? profile.education.map((item) => `${educationLevelHi(item.level)}${item.trade_or_stream ? ` — ${resumeTextHi(item.trade_or_stream)}` : ""}${item.year ? ` (${toHindiDigits(item.year)})` : ""}`) : ["जानकारी नहीं दी गई"]);
+    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "प्रमाणपत्र", profile.certifications.length ? profile.certifications.map((item) => resumeTextHi(item.name)) : ["जानकारी नहीं दी गई"]);
+    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "औपचारिक अनुभव", profile.work_experience.length ? profile.work_experience.map((item) => `${toHindiDigits(item.duration_months)} महीने — ${resumeTextHi(brief(item.description || item.role || "भूमिका नहीं बताई"))}`) : ["औपचारिक नौकरी का दावा नहीं किया गया।"]);
+    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "व्यावहारिक / अनौपचारिक अनुभव", profile.practical_experience.length ? profile.practical_experience.map((item) => resumeTextHi(brief(item.description))) : ["जानकारी नहीं दी गई"]);
+    y = drawSection(page, devanagariFont, hindiX, y, columnWidth, "हुनर", [profile.skills.length ? profile.skills.slice(0, 8).map(resumeTextHi).join("  -  ") : "जानकारी नहीं दी गई"]);
+    drawSection(page, devanagariFont, hindiX, y, columnWidth, "भाषाएँ और उपलब्धता", [[profile.languages.map(resumeTextHi).join(", "), profile.availability.shift_preference ? `${resumeTextHi(profile.availability.shift_preference)} शिफ्ट` : "", profile.availability.start_date ? `शुरुआत: ${resumeTextHi(profile.availability.start_date)}` : ""].filter(Boolean).join("  -  ") || "जानकारी नहीं दी गई"]);
   }
   page.drawText("Candidate-reviewed profile - Snapshot-based guidance - No application submitted", { x: 112, y: 35, size: 7.5, font: latinFont, color: rgb(0.42, 0.5, 0.46) });
   return document.save();

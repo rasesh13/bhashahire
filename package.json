@@ -13,9 +13,12 @@
     "build:vinext": "node scripts/run-framework.mjs build",
     "start": "next start",
     "backend": "node --import tsx server/index.ts",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.125.0",
     "@base-ui/react": "^1.7.0",
     "@fontsource/noto-sans-devanagari": "^5.3.0",
     "@hookform/resolvers": "^5.7.1",
@@ -68,6 +71,8 @@
     "typescript": "5.9.3",
     "vinext": "1.0.0-beta.5",
     "vite": "8.0.13",
+    "vite-tsconfig-paths": "^6.1.1",
+    "vitest": "^5.0.1",
     "wrangler": "4.92.0"
   },
   "type": "module",

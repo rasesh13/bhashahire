@@ -29,6 +29,8 @@ export function BhashaHireApp({ session }: { session: AuthSession }) {
   const [profile, setProfile] = useState<CandidateProfile>(demoCandidates[0]);
   const [expectedProfile, setExpectedProfile] = useState<CandidateProfile>(demoCandidates[0]);
   const [pendingTranscript, setPendingTranscript] = useState(profile.transcript);
+  const [pendingDemoCandidateId, setPendingDemoCandidateId] = useState<string>();
+  const [profileProvider, setProfileProvider] = useState<"claude" | "deterministic">("deterministic");
   const [selectedMatchId, setSelectedMatchId] = useState<string>("");
   const [matches, setMatches] = useState<OpportunityMatch[]>(() => getMatches(profile));
   const [processingError, setProcessingError] = useState("");
@@ -54,6 +56,7 @@ export function BhashaHireApp({ session }: { session: AuthSession }) {
   }, [profile]);
 
   const start = useCallback((mode: "voice" | "type" = "voice") => {
+    setPendingDemoCandidateId(undefined);
     setCaptureMode(mode);
     navigate("voice");
   }, [navigate]);
@@ -62,6 +65,7 @@ export function BhashaHireApp({ session }: { session: AuthSession }) {
     setProfile(candidate);
     setExpectedProfile(candidate);
     setPendingTranscript(candidate.transcript);
+    setPendingDemoCandidateId(candidate.id);
     setSelectedMatchId("");
     setProcessingError("");
     navigate("processing");
@@ -74,6 +78,7 @@ export function BhashaHireApp({ session }: { session: AuthSession }) {
 
   const useRecording = (transcript: string) => {
     setPendingTranscript(transcript);
+    setPendingDemoCandidateId(undefined);
     setProcessingError("");
     navigate("processing");
   };
@@ -81,14 +86,15 @@ export function BhashaHireApp({ session }: { session: AuthSession }) {
   const finishProcessing = useCallback(async () => {
     try {
       setProcessingError("");
-      const result = await profileExtractor.extract({ transcript: pendingTranscript, demoCandidateId: profile.id });
+      const result = await profileExtractor.extract({ transcript: pendingTranscript, demoCandidateId: pendingDemoCandidateId });
       setProfile(result.profile);
+      setProfileProvider(result.provider);
       setSelectedMatchId("");
       setScreen("profile");
     } catch (error) {
       setProcessingError(error instanceof Error ? error.message : "Profile extraction failed. Please retry.");
     }
-  }, [pendingTranscript, profile.id]);
+  }, [pendingDemoCandidateId, pendingTranscript]);
 
   const openMatch = (match: OpportunityMatch) => {
     setSelectedMatchId(match.opportunity.id);
@@ -120,7 +126,7 @@ export function BhashaHireApp({ session }: { session: AuthSession }) {
         {screen === "welcome" && <WelcomeScreen language={language} onStart={start} onDemo={startDemo} />}
         {screen === "voice" && <VoiceScreen language={language} initialMode={captureMode} onBack={() => navigate("welcome")} onUse={useRecording} onDemo={() => startDemo(demoCandidates[0])} />}
         {screen === "processing" && <ProcessingScreen language={language} error={processingError} onComplete={finishProcessing} onRetry={finishProcessing} onBack={() => navigate("voice")} />}
-        {screen === "profile" && <ProfileScreen language={language} profile={profile} onProfileChange={setProfile} onContinue={() => navigate("matches")} />}
+        {screen === "profile" && <ProfileScreen language={language} profile={profile} provider={profileProvider} onProfileChange={setProfile} onContinue={() => navigate("matches")} />}
         {screen === "matches" && <MatchesScreen language={language} profile={profile} matches={matches} onOpen={openMatch} onPrepare={prepareMatch} onResume={() => navigate("resume")} />}
         {screen === "detail" && currentMatch && <OpportunityDetailScreen language={language} profile={profile} match={currentMatch} onBack={() => navigate("matches")} onPrepare={() => prepareMatch(currentMatch)} onResume={() => navigate("resume")} />}
         {screen === "resume" && <ResumeScreen language={language} profile={profile} onBack={() => navigate("profile")} onInterview={() => navigate("interview")} onComplete={() => navigate("complete")} />}
